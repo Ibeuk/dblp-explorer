@@ -559,6 +559,10 @@ class IntelligenceAPI(TestCase):
                 self.assertEqual(answer['sources'][0]['href'], '/venues/20')
                 self.assertEqual(answer['calculations'][0]['result']['publication_count'], 1)
 
+        answer = self.ask('How many papers did New Researcher publish in Proc. Test Endow.?')
+        self.assertEqual(answer['status'], 'answered', answer)
+        self.assertIn(' in Proc. Test Endow. Author names', answer['answer'])
+
         for question in ('Compare Test Journal and Proc. Test Endow.',
                          'Compare Test Journal and Proc. Test Endow.?'):
             with self.subTest(question=question):

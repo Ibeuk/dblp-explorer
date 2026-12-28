@@ -259,7 +259,8 @@ def _paper_count_answer(kind: str, found: tools.Evidence, year_from: int | None,
     interval = ''
     if year_from is not None or year_to is not None:
         interval = f" in {year_from}" if year_from == year_to else f" in {year_from if year_from is not None else 'all years'}–{year_to if year_to is not None else 'all years'}"
-    text = f"{found.row['name']} has {_counted(int(evidence.row['publication_count']), 'distinct DBLP publication')}{location}{interval}."
+    text = f"{found.row['name']} has {_counted(int(evidence.row['publication_count']), 'distinct DBLP publication')}{location}{interval}"
+    text = text.removesuffix('.') + '.'
     if kind == 'author':
         text += ' Author names may group homonyms.'
     return _answer('answered', text, sources=sources, calculations=[_calculation(evidence)])
