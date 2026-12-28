@@ -201,8 +201,15 @@ def _scope_answer(q: str) -> AssistantQueryResponse | None:
     return None
 
 
-def _resolve(kind: str, name: str) -> tuple[list[tools.Evidence], AssistantQueryResponse | None]:
+def _resolve_entity(kind: str, name: str) -> list[tools.Evidence]:
     found = tools.resolve_entity(kind, name)
+    if not found and not name.endswith('.'):
+        found = tools.resolve_entity(kind, name + '.')
+    return found
+
+
+def _resolve(kind: str, name: str) -> tuple[list[tools.Evidence], AssistantQueryResponse | None]:
+    found = _resolve_entity(kind, name)
     if not found:
         return [], _answer('not_found', f'“{name}” was not found as an exact name in this DBLP dataset.',
                            calculations=[_zero_match_calculation(kind, name)],
@@ -217,7 +224,7 @@ def _resolve(kind: str, name: str) -> tuple[list[tools.Evidence], AssistantQuery
 
 def _comparison_kind(names: list[str]) -> tuple[str | None, AssistantQueryResponse | None]:
     """Find what two names have in common when the question does not say “authors” or “venues”."""
-    first, second = ([kind for kind in ('author', 'venue') if tools.resolve_entity(kind, name)] for name in names)
+    first, second = ([kind for kind in ('author', 'venue') if _resolve_entity(kind, name)] for name in names)
     if not first and not second:
         return None, None
     if not first or not second:
@@ -542,7 +549,7 @@ def _execute_query_uncached(req: AssistantQueryRequest):
             subject_match = re.search(r'\b(?:trend|per\s+year)s?\s+(?:for|of|in|at|by)\s+(?!(?:19|20)\d{2}\b)(.+?)' + _YEAR_PHRASE + r'[?!.]*\s*$', q, re.I)
             if subject_match and _has_other_condition(subject_match.group(1)):
                 name = subject_match.group(1).strip().strip('“”"\'')
-                kind = 'venue' if tools.resolve_entity('venue', name) else 'author'
+                kind = 'venue' if _resolve_entity('venue', name) else 'author'
                 found, error = _resolve(kind, name)
                 if error:
                     return error

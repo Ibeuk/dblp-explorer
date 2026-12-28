@@ -545,6 +545,43 @@ class IntelligenceAPI(TestCase):
             self.assertEqual(len(answer['sources']), 2)
         self.assertEqual(self.ask('How many papers did Tamer Ozsu publish?')['status'], 'not_found')
 
+    def test_assistant_finds_venue_name_ending_with_period(self):
+        with duckdb.connect(str(self.use_fixture_copy())) as db:
+            db.execute("INSERT INTO venues VALUES (20, 'Proc. Test Endow.')")
+            db.execute("INSERT INTO publications VALUES (20, 2000, 20, 'article', 'Period Venue Paper', 'conf/test/p20')")
+
+        for question in ('How many papers are in Proc. Test Endow.?',
+                         'How many papers are in Proc. Test Endow.'):
+            with self.subTest(question=question):
+                answer = self.ask(question)
+                self.assertEqual(answer['status'], 'answered', answer)
+                self.assertIn('Proc. Test Endow.', answer['answer'])
+                self.assertEqual(answer['sources'][0]['href'], '/venues/20')
+                self.assertEqual(answer['calculations'][0]['result']['publication_count'], 1)
+
+        for question in ('Compare Test Journal and Proc. Test Endow.',
+                         'Compare Test Journal and Proc. Test Endow.?'):
+            with self.subTest(question=question):
+                answer = self.ask(question)
+                self.assertEqual(answer['status'], 'answered', answer)
+                self.assertEqual(answer['calculations'][0]['filters']['entity_ids'], [1, 20])
+
+        for question in ('Papers per year of Proc. Test Endow.',
+                         'Papers per year of Proc. Test Endow.?'):
+            with self.subTest(question=question):
+                answer = self.ask(question)
+                self.assertEqual(answer['status'], 'answered', answer)
+                self.assertIn('Proc. Test Endow.', answer['answer'])
+                self.assertEqual([s['kind'] for s in answer['sources']], ['venue'])
+
+        answer = self.ask('How many papers are in Test Journal.')
+        self.assertEqual(answer['status'], 'answered', answer)
+        self.assertEqual(answer['sources'][0]['href'], '/venues/1')
+
+        answer = self.ask('How many papers are in Atlantis.')
+        self.assertEqual(answer['status'], 'not_found', answer)
+        self.assertIn('“Atlantis”', answer['answer'])
+
     def test_assistant_trend_is_about_the_named_venue_or_author(self):
         everything = self.ask('Papers per year')
         self.assertEqual(everything['status'], 'answered')
